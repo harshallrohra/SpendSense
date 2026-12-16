@@ -23,5 +23,7 @@ CREATE TABLE IF NOT EXISTS corrections (
 def connect(path: str | Path) -> sqlite3.Connection:
     conn = sqlite3.connect(str(path), check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")   # readers don't block the writer
+    conn.execute("PRAGMA busy_timeout=5000")  # wait for a lock instead of failing
     conn.executescript(SCHEMA)
     return conn

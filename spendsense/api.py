@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import threading
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
@@ -17,16 +18,47 @@ MODEL_PATH = Path(os.environ.get("SPENDSENSE_MODEL", ROOT / "models" / "categori
 DB_PATH = os.environ.get("SPENDSENSE_DB", str(ROOT / "spendsense.db"))
 
 app = FastAPI(title="SpendSense", version="1.0.0")
-conn = db.connect(DB_PATH)
+_local = threading.local()
+_baseline_lock = threading.Lock()
+_baseline_cache: dict = {"version": -1, "value": {}}
+_write_version = 0  # bumped on every write so cached baselines are recomputed only when data changes
+
+
+class _Conn:
+    """One SQLite connection per worker thread (a shared connection corrupts rows under concurrency)."""
+
+    def __getattr__(self, name):
+        c = getattr(_local, "conn", None)
+        if c is None:
+            c = _local.conn = db.connect(DB_PATH)
+        return getattr(c, name)
+
+
+conn = _Conn()
 model = categorizer.load(MODEL_PATH)
 CATEGORIES = sorted(model.classes_)
 
 
+def _mark_write() -> None:
+    global _write_version
+    with _baseline_lock:
+        _write_version += 1
+
+
 def baselines() -> dict[str, anomaly.Baseline]:
+    """Per-category baselines, cached until the next write instead of rescanning the table per request."""
+    with _baseline_lock:
+        if _baseline_cache["version"] == _write_version:
+            return _baseline_cache["value"]
+        version = _write_version
     by_cat: dict[str, list[float]] = defaultdict(list)
     for row in conn.execute("SELECT category, amount FROM transactions"):
         by_cat[row["category"]].append(row["amount"])
-    return anomaly.fit(by_cat)
+    value = anomaly.fit(by_cat)
+    with _baseline_lock:
+        if version >= _baseline_cache["version"]:
+            _baseline_cache.update(version=version, value=value)
+    return value
 
 
 def categorise(description: str) -> tuple[str, str]:
@@ -55,6 +87,7 @@ def add_transaction(tx: TransactionIn) -> Transaction:
     cur = conn.execute("INSERT INTO transactions (date, description, amount, category, source) VALUES (?, ?, ?, ?, ?)",
                        (tx.date.isoformat(), tx.description, tx.amount, category, source))
     conn.commit()
+    _mark_write()
     row = conn.execute("SELECT * FROM transactions WHERE id = ?", (cur.lastrowid,)).fetchone()
     return to_out(row, baselines())
 
@@ -83,6 +116,7 @@ def correct_category(tx_id: int, fix: Correction) -> Transaction:
                  "ON CONFLICT(merchant_key) DO UPDATE SET category = excluded.category", (key, fix.category))
     conn.execute("UPDATE transactions SET category = ?, source = 'user' WHERE id = ?", (fix.category, tx_id))
     conn.commit()
+    _mark_write()
     return to_out(conn.execute("SELECT * FROM transactions WHERE id = ?", (tx_id,)).fetchone(), baselines())
 
 
