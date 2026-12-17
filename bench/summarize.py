@@ -1,4 +1,4 @@
-"""Turn Locust's CSV output into a short Markdown results table (bench/RESULTS.md)."""
+"""Turn Locust's CSV output into a short Markdown results table (bench/out_latest.md)."""
 from __future__ import annotations
 
 import csv
@@ -11,11 +11,12 @@ from pathlib import Path
 
 def main(prefix: str, users: int, duration: str, rows: int) -> None:
     stats = list(csv.DictReader(open(f"{prefix}_stats.csv")))
+    database = "PostgreSQL" if os.environ.get("DATABASE_URL") else "SQLite"
     lines = [
         f"# SpendSense load test ({datetime.now():%Y-%m-%d %H:%M})",
         "",
         f"- Machine: {platform.machine()}, {os.cpu_count()} CPU cores, {platform.system()} {platform.release()}",
-        f"- Server: 1 Uvicorn worker, SQLite with {rows} seeded transactions",
+        f"- Server: 1 Uvicorn worker, {database} with {rows} seeded transactions",
         f"- Load: {users} concurrent users, {duration}, mix = list 40 / add 30 / summary 15 / risk 10 / unusual 5",
         "",
         "| Endpoint | Requests | Failures | Req/s | p50 ms | p95 ms | p99 ms |",
@@ -25,7 +26,7 @@ def main(prefix: str, users: int, duration: str, rows: int) -> None:
         name = s["Name"] if s["Name"] != "Aggregated" else "**All requests**"
         lines.append(f"| {name} | {s['Request Count']} | {s['Failure Count']} | {float(s['Requests/s']):.1f} | "
                      f"{s['50%']} | {s['95%']} | {s['99%']} |")
-    out = Path(__file__).with_name("RESULTS.md")
+    out = Path(__file__).with_name("out_latest.md")
     out.write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
     print(f"\nwritten to {out}")
