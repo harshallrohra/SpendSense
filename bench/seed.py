@@ -1,6 +1,7 @@
 """Seed a fresh SpendSense database with N generated transactions for benchmarking.
 
-Rows are categorised by the trained model and inserted straight into SQLite,
+Rows are categorised by the trained model and inserted straight into the database
+(PostgreSQL if DATABASE_URL is set, otherwise SQLite),
 so seeding is fast and the API starts with a realistic amount of history.
 Usage: python bench/seed.py --db bench/bench.db --rows 3000
 """
@@ -8,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import os
 import sys
 from pathlib import Path
 
@@ -30,17 +32,20 @@ def main() -> None:
         sys.exit(f"no rows in {csv_path}; run python data/generate.py first")
     model = categorizer.load(ROOT / "models" / "categorizer.joblib")
 
-    Path(args.db).unlink(missing_ok=True)
-    conn = db.connect(args.db)
+    url = os.environ.get("DATABASE_URL")
+    if not url:
+        Path(args.db).unlink(missing_ok=True)
+    store = db.connect(url, args.db)
+    store.query("DELETE FROM transactions RETURNING id")  # start clean on PostgreSQL too
     picked = [rows[i % len(rows)] for i in range(args.rows)]
     cats = model.predict([r["description"] for r in picked])
-    conn.executemany(
+    store.insert_many(
         "INSERT INTO transactions (date, description, amount, category, source) VALUES (?, ?, ?, ?, 'model')",
         [(r["date"], r["description"], float(r["amount"]), str(c)) for r, c in zip(picked, cats)],
     )
-    conn.commit()
-    n = conn.execute("SELECT COUNT(*) FROM transactions").fetchone()[0]
-    print(f"seeded {n} transactions into {args.db}")
+    n = store.query("SELECT COUNT(*) AS n FROM transactions")[0]["n"]
+    print(f"seeded {n} transactions into {store.name}")
+    store.close()
 
 
 if __name__ == "__main__":

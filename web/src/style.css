@@ -1,0 +1,35 @@
+:root { --ink: #1c2b2a; --muted: #5b6b69; --line: #d9e0de; --accent: #0f766e; --warn: #b42318; color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f5f7f6; color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+header, .table-head { display: flex; justify-content: space-between; align-items: center; }
+h1 { margin: 0; font-size: 26px; }
+h2 { margin: 0 0 8px; font-size: 18px; }
+a { color: var(--accent); }
+nav { display: flex; gap: 16px; }
+section { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-top: 16px; }
+section > p { margin: 8px 0 0; color: var(--muted); }
+.notice { background: #e8f3f1; padding: 10px 14px; border-radius: 8px; }
+.error { color: var(--warn); }
+.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+section > .total { font-size: 30px; font-weight: 700; color: var(--ink); margin: 0 0 12px; }
+.bars { list-style: none; margin: 0; padding: 0; }
+.bars li { display: grid; grid-template-columns: 110px 1fr 90px; gap: 10px; align-items: center; padding: 6px 0; }
+.track { background: #eef2f1; border-radius: 4px; height: 12px; }
+.track span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.number { text-align: right; font-variant-numeric: tabular-nums; }
+form { display: flex; gap: 10px; align-items: end; }
+label { flex: 1; min-width: 0; font-size: 14px; color: var(--muted); }
+input:not([type='checkbox']), select { width: 100%; font: inherit; color: var(--ink); padding: 8px; border: 1px solid #b9c5c2; border-radius: 6px; background: #fff; }
+button { font: inherit; padding: 8px 16px; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+.check { flex: none; display: flex; gap: 6px; align-items: center; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+th { text-align: left; font-size: 14px; color: var(--muted); }
+th, td { padding: 8px; border-bottom: 1px solid var(--line); }
+th.number { text-align: right; }
+td select { min-width: 130px; }
+.date { white-space: nowrap; }
+.flag { color: var(--warn); font-size: 13px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 700px) { .columns { grid-template-columns: 1fr; gap: 0; } form { flex-wrap: wrap; } form label { flex: 1 1 40%; } }

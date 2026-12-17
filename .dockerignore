@@ -1,0 +1,8 @@
+.git
+**/node_modules
+**/__pycache__
+spendsense/static
+spendsense.db*
+models
+bench/bench.db*
+bench/out*

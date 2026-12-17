@@ -10,6 +10,9 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 
+WINDOW_DAYS = 30
+
+
 @dataclass
 class Risk:
     daily_spend: float
@@ -18,7 +21,7 @@ class Risk:
 
 
 def assess(balance: float, spends: list[tuple[date, float]], today: date, days_to_income: int,
-           window_days: int = 30) -> Risk:
+           window_days: int = WINDOW_DAYS) -> Risk:
     since = today - timedelta(days=window_days)
     recent = sum(amount for day, amount in spends if since < day <= today)
     daily = recent / window_days
