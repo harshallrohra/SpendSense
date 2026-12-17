@@ -5,3 +5,7 @@ models/
 spendsense.db
 data/transactions.csv
 .DS_Store
+node_modules/
+spendsense/static/
+bench/bench.db*
+bench/out*
