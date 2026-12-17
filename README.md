@@ -1,8 +1,8 @@
 # SpendSense
 
-A small personal-finance backend: it **categorises bank transactions** with a machine-learning model,
+A small personal-finance app: it **categorises bank transactions** with a machine-learning model,
 **flags unusual spends**, and **warns when cash is running low** before the next income. Built with
-FastAPI, scikit-learn and SQLite, packaged with Docker and tested in CI.
+FastAPI, scikit-learn, PostgreSQL and React, packaged with Docker and tested in CI.
 
 ## What it does
 
@@ -35,6 +35,19 @@ curl -X POST localhost:8000/transactions -H 'content-type: application/json' \
 - **Corrections** (`PUT /transactions/{id}/category`): a user's fix is stored per merchant and wins
   over the model from then on.
 
+- **Storage** (`spendsense/db.py`): PostgreSQL with a connection pool when `DATABASE_URL` is set, otherwise a
+  local SQLite file, so the project runs without any setup. A correction writes to two tables in one transaction.
+- **Web page** (`web/`): React, built with Vite and served by FastAPI. It adds spends, corrects categories, lists
+  unusual spends and checks cash-flow risk.
+
+## Load test
+
+With 50 concurrent users on SQLite, throughput went from **19 to 394 requests per second** and failed requests from
+6 to 0. The fixes: one connection per thread, filters and indexes in SQL, and recomputing the cached baselines in one
+thread instead of all of them at once. Every step, and a PostgreSQL comparison, is in [bench/RESULTS.md](bench/RESULTS.md).
+
+The baseline cache lives in memory, so run one server process; several processes would need a shared cache.
+
 ## Results, honestly
 
 Trained on 3,000 generated transactions (`data/generate.py`; real statements are private):
@@ -49,23 +62,33 @@ Trained on 3,000 generated transactions (`data/generate.py`; real statements are
 ```bash
 pip install -r requirements.txt
 python data/generate.py && python -m spendsense.ml.train   # dataset + model
-uvicorn spendsense.api:app --reload                       # http://localhost:8000/docs
-pytest -q                                                 # 12 tests
+(cd web && npm ci && npm run build)                       # web page (optional)
+uvicorn spendsense.api:app --reload                       # http://localhost:8000, API docs at /docs
+python -m pytest -q
 ```
 
-Or with Docker:
+To use PostgreSQL, set `DATABASE_URL`. To run the API tests on PostgreSQL too, set `TEST_DATABASE_URL`
+(its tables are emptied, so point it at a test database).
+
+With Docker, which builds everything:
 
 ```bash
 docker build -t spendsense . && docker run -p 8000:8000 spendsense
 ```
 
+`render.yaml` deploys the same image to Render. It sets `SPENDSENSE_DEMO=1`, which **replaces all data with generated
+spends at every start** and caps the number of rows, so never point it at a database you want to keep.
+
 ## Layout
 
 ```
 spendsense/api.py        REST API (FastAPI)
-spendsense/db.py         SQLite schema
+spendsense/db.py         PostgreSQL / SQLite storage
+spendsense/demo.py       public demo mode
 spendsense/schemas.py    request/response validation (Pydantic)
 spendsense/ml/           categoriser, anomaly detection, cash-flow risk, training script
 data/generate.py         synthetic transaction generator
+web/                     React page
+bench/                   Locust load test and results
 tests/                   API and ML tests
 ```

@@ -1,0 +1,13 @@
+# Render Blueprint: one free web service built from the Dockerfile.
+# DATABASE_URL is asked for in the dashboard and never stored in this repository.
+services:
+  - type: web
+    name: spendsense
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SPENDSENSE_DEMO
+        value: "1"
