@@ -37,5 +37,13 @@ def score(amount: float, baseline: Baseline) -> float:
     return SCALE * (amount - baseline.median) / baseline.mad
 
 
-def is_anomaly(amount: float, baseline: Baseline | None, threshold: float = 3.5) -> bool:
+THRESHOLD = 3.5
+
+
+def is_anomaly(amount: float, baseline: Baseline | None, threshold: float = THRESHOLD) -> bool:
     return baseline is not None and score(amount, baseline) > threshold
+
+
+def cutoff(baseline: Baseline, threshold: float = THRESHOLD) -> float:
+    """The amount above which a spend is unusual (score > threshold), so the filter can run in SQL."""
+    return baseline.median + threshold * baseline.mad / SCALE
